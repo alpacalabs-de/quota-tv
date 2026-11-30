@@ -4,6 +4,10 @@
 
 [English](README.md) · [Web-Installer](https://alpacalabs-de.github.io/quota-tv/) · [Releases](https://github.com/alpacalabs-de/quota-tv/releases)
 
+![Nutzung, Sessions und Sperrbildschirm auf dem Display](docs/images/hero.png)
+
+<sub>Screenshots direkt vom Gerät mit Demo-Daten; die Sprache ist in den Einstellungen auf Deutsch umstellbar.</sub>
+
 - **Nutzung:** 5-Stunden- und Wochenlimit mit Reset-Zeit, Verbrauch pro Tag der letzten 7 Tage
 - **Sessions:** laufende Claude-Code-Sessions auf deinem Rechner (arbeitet / wartet / bereit)
 - **Mehrere Accounts** (z. B. Arbeit + Privat), per Tipp umschaltbar
@@ -74,6 +78,8 @@ Der CH340-USB-Chip schafft nur bis 230400 Baud zuverlässig (ist so eingestellt)
    - **Anzeige:** Wochenübersicht, Helligkeit, Zeitzone
    - **Sperre:** an/aus, Abwesenheitszeit, PIN, Entsperrdauer
    - **Sicherheit:** optionales API-Token, Admin-Passwort (nach Änderung startet das Gerät neu)
+
+<p align="center"><img src="docs/images/settings.png" width="380" alt="Einstellungsseite"></p>
 
 Updates übers WLAN: Admin-Passwort und IP in `firmware/secrets.ini` eintragen, dann `pio run -e ota -t upload`.
 

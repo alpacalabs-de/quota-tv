@@ -4,6 +4,8 @@
 
 [Deutsch](README.de.md) · [Web installer](https://alpacalabs-de.github.io/quota-tv/) · [Releases](https://github.com/alpacalabs-de/quota-tv/releases)
 
+![Usage, sessions and lock screen on the display](docs/images/hero.png)
+
 - **Usage:** 5-hour and weekly limit with reset time, usage per day for the last 7 days
 - **Sessions:** running Claude Code sessions on your computer (working / waiting / idle)
 - **Multiple accounts** (e.g. work + private), switch with a tap
@@ -23,6 +25,8 @@ quotatv_push.py  ── HTTP POST ──▶  /api/usage  → pages, lock screen
 ```
 
 Your login token never leaves your computer. The display only receives percentages, session names and status.
+
+<p align="center"><img src="docs/images/accounts.png" width="560" alt="Second account: usage and sessions"><br><sub>Second account – tap to switch. Screenshots taken from the device, demo data.</sub></p>
 
 ## Controls
 
@@ -47,6 +51,8 @@ esptool --port /dev/cu.usbserial-XXXX -b 230400 read-flash 0 0x400000 backup.bin
 ### 2. Flash QuotaTV
 
 **Easiest:** open the [web installer](https://alpacalabs-de.github.io/quota-tv/) in Chrome or Edge, connect the display via USB and click *Install*.
+
+<p align="center"><img src="docs/images/installer.png" width="420" alt="Web installer"></p>
 
 **Or** download `quotatv-<version>-full.bin` from the [releases](https://github.com/alpacalabs-de/quota-tv/releases):
 
@@ -74,6 +80,8 @@ The CH340 USB chip is only reliable up to 230400 baud (already configured).
    - **Display:** week overview, brightness, time zone
    - **Lock screen:** on/off, away timeout, PIN, unlock duration
    - **Security:** optional API token, admin password (the device restarts after changing it)
+
+<p align="center"><img src="docs/images/settings.png" width="380" alt="Settings page"></p>
 
 Updates over Wi-Fi: put the admin password and IP into `firmware/secrets.ini`, then `pio run -e ota -t upload`.
 

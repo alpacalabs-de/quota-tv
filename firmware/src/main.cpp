@@ -570,6 +570,43 @@ void handleRoot() {
   server.send(200, "application/json", out);
 }
 
+// GET /api/screenshot[?page=N]: current screen as 24-bit BMP (for docs). Optionally switch page first.
+void handleScreenshot() {
+  if (!tokenOk()) return;
+  if (!haveCanvas) {
+    server.send(503, "application/json", "{\"ok\":false,\"error\":\"no framebuffer\"}");
+    return;
+  }
+  if (server.hasArg("page") && !wallpaperOn) {
+    page = server.arg("page").toInt();
+    redraw();
+  }
+  const int W = 240, H = 240, rowBytes = W * 3, size = 54 + rowBytes * H;
+  uint8_t hdr[54] = {'B', 'M'};
+  auto le32 = [&](int off, uint32_t v) { for (int i = 0; i < 4; i++) hdr[off + i] = (v >> (8 * i)) & 0xFF; };
+  le32(2, size);
+  le32(10, 54);
+  le32(14, 40);
+  le32(18, W);
+  le32(22, H);
+  hdr[26] = 1;   // planes
+  hdr[28] = 24;  // bits per pixel
+  le32(34, rowBytes * H);
+  server.setContentLength(size);
+  server.send(200, "image/bmp", "");
+  server.sendContent((const char *)hdr, 54);
+  uint8_t row[rowBytes];
+  for (int y = H - 1; y >= 0; y--) {  // BMP rows go bottom-up
+    for (int x = 0; x < W; x++) {
+      uint16_t c = canvas.readPixel(x, y);
+      row[x * 3 + 0] = (c & 0x1F) << 3;           // B
+      row[x * 3 + 1] = ((c >> 5) & 0x3F) << 2;    // G
+      row[x * 3 + 2] = ((c >> 11) & 0x1F) << 3;   // R
+    }
+    server.sendContent((const char *)row, rowBytes);
+  }
+}
+
 // ---------- Touch key: tap = next page, hold > 0.8 s = brightness ----------
 void handleTouch() {
   // Threshold as in the original firmware: touchAttachInterrupt(32, isr, 90); idle reads ~100-105
@@ -857,6 +894,7 @@ void setup() {
     wakeUntilMs = 0;
     server.send(200, "application/json", "{\"ok\":true,\"seconds\":60}");
   });
+  server.on("/api/screenshot", HTTP_GET, handleScreenshot);
   server.on("/settings", HTTP_GET, handleSettingsGet);
   server.on("/settings", HTTP_POST, handleSettingsPost);
   server.on("/settings/setup", HTTP_POST, handleSettingsSetup);
