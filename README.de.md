@@ -1,0 +1,124 @@
+# QuotaTV
+
+**Dein Claude-Kontingent auf einem kleinen Desktop-Display** – eigene Firmware für den NMMiner **NM-TV-154** (ESP32, 1,54"-Display mit 240×240, Touch-Taste) plus ein kleines Begleitskript für **macOS, Linux und Windows**.
+
+[English](README.md) · [Web-Installer](https://alpacalabs-de.github.io/quota-tv/) · [Releases](https://github.com/alpacalabs-de/quota-tv/releases)
+
+- **Nutzung:** 5-Stunden- und Wochenlimit mit Reset-Zeit, Verbrauch pro Tag der letzten 7 Tage
+- **Sessions:** laufende Claude-Code-Sessions auf deinem Rechner (arbeitet / wartet / bereit)
+- **Mehrere Accounts** (z. B. Arbeit + Privat), per Tipp umschaltbar
+- **Sperrbildschirm:** Ist dein Rechner weg, zeigt das Display eine gedimmte Uhr; entsperren per Tipp-PIN oder automatisch, sobald er wieder da ist
+- **Einstellungsseite** im Browser, Englisch und Deutsch, **Updates übers WLAN**
+
+> Inoffizielles Hobbyprojekt, nicht mit Anthropic verbunden. Die Nutzungsdaten kommen von einem **nicht dokumentierten** Endpunkt (`/api/oauth/usage`), den auch Claude Code nutzt – er kann sich jederzeit ändern oder wegfallen. „Claude“ und das Claude-Logo sind Marken von Anthropic.
+
+## So funktioniert es
+
+```
+Rechner (alle 20 s)                           Display (ESP32)
+quotatv_push.py  ── HTTP POST ──▶  /api/usage  → Seiten, Sperrbildschirm
+  ├─ Claude-Code-Login(s): macOS-Keychain / ~/.claude*/.credentials.json
+  ├─ api.anthropic.com/api/oauth/usage   (etwa alle 2 min)
+  └─ ~/.claude*/sessions/*.json           (lokale Sessions)
+```
+
+Dein Login-Token verlässt deinen Rechner nie. Ans Display gehen nur Prozentwerte, Session-Namen und Status.
+
+## Bedienung
+
+| Geste | Wirkung |
+|---|---|
+| tippen | nächste Seite (je Account „Nutzung“ und/oder „Sessions“, siehe Einstellungen) |
+| halten > 0,8 s | Helligkeit 100 / 50 / 15 % |
+| beim Einstecken 3 s halten | WLAN vergessen → Einrichtungs-WLAN |
+| auf dem Sperrbildschirm | PIN tippen: je Ziffer so oft tippen, kurze Pause, nächste Ziffer |
+
+## Installation
+
+### 1. Original-Firmware sichern
+
+Die Miner-Firmware ist lizenzgebunden; nur mit Backup kommst du zurück.
+
+```bash
+pip install esptool
+esptool --port /dev/cu.usbserial-XXXX -b 230400 read-flash 0 0x400000 backup.bin
+```
+
+### 2. QuotaTV flashen
+
+**Am einfachsten:** den [Web-Installer](https://alpacalabs-de.github.io/quota-tv/) in Chrome oder Edge öffnen, Display per USB anschließen, *Install* klicken.
+
+**Oder** `quotatv-<version>-full.bin` aus den [Releases](https://github.com/alpacalabs-de/quota-tv/releases) laden:
+
+```bash
+esptool --port /dev/cu.usbserial-XXXX -b 230400 write-flash 0 quotatv-<version>-full.bin
+```
+
+**Oder** selbst bauen mit [PlatformIO](https://platformio.org/):
+
+```bash
+cd firmware
+cp secrets.example.ini secrets.ini
+pio run -e quotatv -t upload --upload-port /dev/cu.usbserial-XXXX
+```
+
+Der CH340-USB-Chip schafft nur bis 230400 Baud zuverlässig (ist so eingestellt).
+
+### 3. WLAN und Einstellungen
+
+1. Beim ersten Start öffnet das Display das WLAN **QuotaTV-Setup** → verbinden, `192.168.4.1` öffnen, dein Netz wählen.
+2. Danach zeigt das Display seine IP. `http://<ip>/settings` öffnen und ein **Admin-Passwort** festlegen (Benutzer `admin`). Es ist zugleich das Passwort für Updates übers WLAN.
+3. Einstellungen:
+   - **Allgemein:** Sprache (English/Deutsch), Logo (QuotaTV oder Claude-Stern)
+   - **Accounts & Seiten:** Anzeigename je Account und ob „Nutzung“ und/oder „Sessions“ erscheinen
+   - **Anzeige:** Wochenübersicht, Helligkeit, Zeitzone
+   - **Sperre:** an/aus, Abwesenheitszeit, PIN, Entsperrdauer
+   - **Sicherheit:** optionales API-Token, Admin-Passwort (nach Änderung startet das Gerät neu)
+
+Updates übers WLAN: Admin-Passwort und IP in `firmware/secrets.ini` eintragen, dann `pio run -e ota -t upload`.
+
+### 4. Begleitskript (macOS, Linux, Windows)
+
+Braucht Python 3 (keine weiteren Pakete).
+
+1. Claude Code fürs Terminal installieren und einloggen: `claude` → `/login`.
+   Zweiter Account (optional): mit eigenem Konfigurationsordner einloggen, z. B.
+   macOS/Linux `CLAUDE_CONFIG_DIR=~/.claude-private claude`, Windows-PowerShell `$env:CLAUDE_CONFIG_DIR="$HOME\.claude-private"; claude` → `/login`.
+2. Konfigurieren:
+   ```bash
+   cd companion
+   cp config.example.json config.json   # host = IP des Displays, token = wie in den Einstellungen (oder leer)
+   python3 quotatv_push.py --list       # zeigt gefundene Logins
+   python3 quotatv_push.py --dry-run
+   ```
+   Jeder Account hat einen `name` (Kennung; den angezeigten Namen änderst du in den Einstellungen) und einen `config_dir`. Auf dem Mac wählt `service` den Keychain-Eintrag – `"auto"` nimmt den ersten zusätzlichen Login.
+3. Im Hintergrund laufen lassen (startet automatisch):
+
+   | System | Installieren | Entfernen | Log |
+   |---|---|---|---|
+   | macOS | `./install-macos.sh` | `./uninstall-macos.sh` | `/tmp/quotatv.log` |
+   | Linux | `./install-linux.sh` (systemd-Benutzerdienst) | `./uninstall-linux.sh` | `journalctl --user -u quotatv -f` |
+   | Windows | `powershell -ExecutionPolicy Bypass -File install-windows.ps1` (Aufgabe bei Anmeldung) | `uninstall-windows.ps1` | `%LOCALAPPDATA%\QuotaTV\quotatv.log` |
+
+   Oder selbst `python3 quotatv_push.py --loop` starten. Unter Windows Python von python.org nehmen (die Microsoft-Store-Version startet aus der Aufgabenplanung oft nicht).
+
+## Details
+
+- **Tageswerte:** Die API liefert nur den aktuellen Wochenstand. Das Skript schreibt jeden Zuwachs dem aktuellen Tag zu (`companion/state/`); die Balken füllen sich also ab Installation und nur, solange der Rechner läuft.
+- **Sessions:** nur Sessions auf diesem Rechner (Terminal und Desktop-App) – keine Cloud-Sessions, keine anderen Rechner.
+- **Sperre:** Kommt `awaySec` lang (Standard 90 s) kein Push, gilt der Rechner als weg.
+- **Rate-Limits:** Antwortet die Usage-API mit HTTP 429, wartet das Skript wie vorgegeben (mindestens 5 min); das Display zeigt so lange die letzten Werte.
+- **Display-Schrift** kann nur ASCII; Umlaute werden umgeschrieben (ü → ue).
+- **Token-Erneuerung:** Ist ein Login abgelaufen, erneuert das Skript ihn und schreibt ihn zurück (Keychain oder Login-Datei), wie Claude Code es auch tut.
+
+Die Display-API und Hardware-Notizen stehen in der [englischen README](README.md#display-api).
+
+## Zurück zum Miner
+
+```bash
+esptool --port /dev/cu.usbserial-XXXX -b 230400 write-flash 0 backup.bin
+```
+
+## Lizenz
+
+[MIT](LICENSE). Die verwendeten Bibliotheken (TFT_eSPI, WiFiManager, ArduinoJson, Arduino-ESP32, ESP Web Tools) stehen unter ihren eigenen Lizenzen.

@@ -1,0 +1,11 @@
+{
+  "name": "QuotaTV",
+  "version": "__VERSION__",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [{ "path": "quotatv.bin", "offset": 0 }]
+    }
+  ]
+}

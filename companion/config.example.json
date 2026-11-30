@@ -1,0 +1,16 @@
+{
+  "host": "192.168.1.50",
+  "token": "",
+  "accounts": [
+    {
+      "name": "Work",
+      "service": "Claude Code-credentials",
+      "config_dir": "~/.claude"
+    },
+    {
+      "name": "Private",
+      "service": "auto",
+      "config_dir": "~/.claude-private"
+    }
+  ]
+}

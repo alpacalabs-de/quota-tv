@@ -1,0 +1,14 @@
+# Backup of the original miner firmware: contains Wi-Fi credentials and the licence – never commit
+backup/
+*.bin
+
+# Local configuration / secrets
+firmware/secrets.ini
+companion/config.json
+companion/state/
+
+# Build & Tools
+.venv/
+**/.pio/
+__pycache__/
+.DS_Store

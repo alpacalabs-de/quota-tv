@@ -1,0 +1,89 @@
+name: Build firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO and esptool
+        run: pip install platformio==6.2.0 esptool==4.8.1
+
+      - name: Set version
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VER="${GITHUB_REF_NAME#v}"; else VER="0.0.0-${GITHUB_SHA::7}"; fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          sed -i "s/-DFW_VERSION=\\\\\"[^\\\\]*\\\\\"/-DFW_VERSION=\\\\\"$VER\\\\\"/" firmware/platformio.ini
+          grep FW_VERSION firmware/platformio.ini
+
+      - name: Build
+        working-directory: firmware
+        run: |
+          cp secrets.example.ini secrets.ini
+          pio run -e quotatv
+
+      - name: Merge into one image (flash at 0x0)
+        working-directory: firmware
+        run: |
+          B=.pio/build/quotatv
+          mkdir -p ../dist
+          python -m esptool --chip esp32 merge_bin -o ../dist/quotatv-${{ steps.ver.outputs.version }}-full.bin \
+            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin \
+            0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
+            0x10000 $B/firmware.bin
+          cp $B/firmware.bin ../dist/quotatv-${{ steps.ver.outputs.version }}-ota.bin
+          ls -l ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quotatv-${{ steps.ver.outputs.version }}
+          path: dist/*.bin
+
+      - name: Create release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.bin
+          generate_release_notes: true
+
+      - name: Prepare web flasher
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p site
+          cp docs/index.html site/
+          cp dist/quotatv-${{ steps.ver.outputs.version }}-full.bin site/quotatv.bin
+          sed "s/__VERSION__/${{ steps.ver.outputs.version }}/" docs/manifest.json > site/manifest.json
+
+      - uses: actions/upload-pages-artifact@v3
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          path: site
+
+  pages:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

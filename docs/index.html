@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuotaTV Installer</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#141413;--card:#1f1e1d;--line:#3a3936;--text:#f0eee6;--dim:#a3a097;--acc:#d97757}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,sans-serif}
+main{max-width:640px;margin:0 auto;padding:40px 16px 60px}
+h1{display:flex;align-items:center;gap:12px;font-size:28px;font-weight:500;margin:0 0 6px}
+h2{font-size:17px;font-weight:500;margin:32px 0 8px}
+p,li{color:var(--dim)}strong{color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:24px}
+code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px;color:var(--text)}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px}
+a{color:var(--acc)}
+esp-web-install-button button[slot=activate]{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:12px 22px;font:inherit;cursor:pointer}
+.warn{border-color:#7a4a2a}
+esp-web-install-button:not(:defined) [slot=unsupported],esp-web-install-button:not(:defined) [slot=not-allowed]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>
+    <svg width="40" height="40" viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#d97757" stroke-linecap="round" stroke-width="7"><rect x="-38" y="-30" width="76" height="54" rx="10"/><line x1="-14" y1="34" x2="14" y2="34"/><line x1="-22" y1="12" x2="-22" y2="2"/><line x1="-7" y1="12" x2="-7" y2="-8"/><line x1="8" y1="12" x2="8" y2="-16"/><line x1="22" y1="12" x2="22" y2="-2"/></g></svg>
+    QuotaTV
+  </h1>
+  <p>Your Claude usage on the NMMiner <strong>NM-TV-154</strong> desk display. Unofficial project, not affiliated with Anthropic.</p>
+
+  <div class="card warn">
+    <strong>Back up the original firmware first.</strong>
+    <p>Installing QuotaTV erases the miner firmware and its licence. Keep a backup to be able to go back:</p>
+    <pre>pip install esptool
+esptool --port /dev/cu.usbserial-XXXX -b 230400 read-flash 0 0x400000 backup.bin</pre>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">Install</h2>
+    <ol>
+      <li>Use <strong>Chrome or Edge</strong> on a desktop computer.</li>
+      <li>Connect the display via USB.</li>
+      <li>Click the button and pick the serial port (CH340 / <code>usbserial</code>).</li>
+    </ol>
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Install QuotaTV</button>
+      <span slot="unsupported">Your browser does not support Web Serial. Please use Chrome or Edge on a desktop.</span>
+      <span slot="not-allowed">Web Serial needs a secure (https) page.</span>
+    </esp-web-install-button>
+  </div>
+
+  <h2>After installing</h2>
+  <ol>
+    <li>Join the Wi-Fi <strong>QuotaTV-Setup</strong> and open <code>192.168.4.1</code> to connect the display to your network.</li>
+    <li>Open <code>http://&lt;display-ip&gt;/settings</code> and set an admin password.</li>
+    <li>Set up the companion script (macOS, Linux or Windows) – see the <a href="https://github.com/alpacalabs-de/quota-tv#readme">README</a>.</li>
+  </ol>
+</main>
+</body>
+</html>

@@ -1,0 +1,152 @@
+# QuotaTV
+
+**Your Claude usage on a tiny desk display** – custom firmware for the NMMiner **NM-TV-154** (ESP32, 1.54" 240×240 screen, touch key) plus a small companion script for **macOS, Linux and Windows**.
+
+[Deutsch](README.de.md) · [Web installer](https://alpacalabs-de.github.io/quota-tv/) · [Releases](https://github.com/alpacalabs-de/quota-tv/releases)
+
+- **Usage:** 5-hour and weekly limit with reset time, usage per day for the last 7 days
+- **Sessions:** running Claude Code sessions on your computer (working / waiting / idle)
+- **Multiple accounts** (e.g. work + private), switch with a tap
+- **Lock screen:** when your computer is gone, the display shows a dimmed clock; unlock with a tap PIN or automatically as soon as it is back
+- **Settings page** in the browser, English and German, **updates over Wi-Fi**
+
+> Unofficial hobby project, not affiliated with or endorsed by Anthropic. Usage data comes from an **undocumented** endpoint (`/api/oauth/usage`) that Claude Code itself uses – it may change or stop working at any time. "Claude" and the Claude logo are trademarks of Anthropic.
+
+## How it works
+
+```
+Computer (every 20 s)                         Display (ESP32)
+quotatv_push.py  ── HTTP POST ──▶  /api/usage  → pages, lock screen
+  ├─ Claude Code login(s): macOS keychain / ~/.claude*/.credentials.json
+  ├─ api.anthropic.com/api/oauth/usage   (about every 2 min)
+  └─ ~/.claude*/sessions/*.json           (local sessions)
+```
+
+Your login token never leaves your computer. The display only receives percentages, session names and status.
+
+## Controls
+
+| Gesture | Action |
+|---|---|
+| tap | next page (per account "Usage" and/or "Sessions", see settings) |
+| hold > 0.8 s | brightness 100 / 50 / 15 % |
+| hold for 3 s while plugging in | forget Wi-Fi → setup network |
+| on the lock screen | tap the PIN: tap each digit that many times, short pause, next digit |
+
+## Installation
+
+### 1. Back up the original firmware
+
+The miner firmware is licence-bound; a backup is the only way back.
+
+```bash
+pip install esptool
+esptool --port /dev/cu.usbserial-XXXX -b 230400 read-flash 0 0x400000 backup.bin
+```
+
+### 2. Flash QuotaTV
+
+**Easiest:** open the [web installer](https://alpacalabs-de.github.io/quota-tv/) in Chrome or Edge, connect the display via USB and click *Install*.
+
+**Or** download `quotatv-<version>-full.bin` from the [releases](https://github.com/alpacalabs-de/quota-tv/releases):
+
+```bash
+esptool --port /dev/cu.usbserial-XXXX -b 230400 write-flash 0 quotatv-<version>-full.bin
+```
+
+**Or** build it yourself with [PlatformIO](https://platformio.org/):
+
+```bash
+cd firmware
+cp secrets.example.ini secrets.ini
+pio run -e quotatv -t upload --upload-port /dev/cu.usbserial-XXXX
+```
+
+The CH340 USB chip is only reliable up to 230400 baud (already configured).
+
+### 3. Wi-Fi and settings
+
+1. On first boot the display opens the Wi-Fi **QuotaTV-Setup** → join it, open `192.168.4.1`, pick your network.
+2. The display then shows its IP. Open `http://<ip>/settings` and set an **admin password** (user `admin`). It is also the password for updates over Wi-Fi.
+3. Settings:
+   - **General:** language (English/Deutsch), logo (QuotaTV or Claude spark)
+   - **Accounts & pages:** display name per account and whether "Usage" and/or "Sessions" are shown
+   - **Display:** week overview, brightness, time zone
+   - **Lock screen:** on/off, away timeout, PIN, unlock duration
+   - **Security:** optional API token, admin password (the device restarts after changing it)
+
+Updates over Wi-Fi: put the admin password and IP into `firmware/secrets.ini`, then `pio run -e ota -t upload`.
+
+### 4. Companion script (macOS, Linux, Windows)
+
+Needs Python 3 (no extra packages).
+
+1. Install Claude Code for the terminal and log in: `claude` → `/login`.
+   Second account (optional): log in with its own config directory, e.g.
+   macOS/Linux `CLAUDE_CONFIG_DIR=~/.claude-private claude`, Windows PowerShell `$env:CLAUDE_CONFIG_DIR="$HOME\.claude-private"; claude` → `/login`.
+2. Configure:
+   ```bash
+   cd companion
+   cp config.example.json config.json   # host = display IP, token = as in the settings (or empty)
+   python3 quotatv_push.py --list       # shows the logins found
+   python3 quotatv_push.py --dry-run
+   ```
+   Each account has a `name` (its key; the name shown on the display can be changed in the settings) and a `config_dir`. On macOS `service` picks the keychain entry – `"auto"` uses the first additional login.
+3. Run it in the background (starts automatically):
+
+   | System | Install | Remove | Log |
+   |---|---|---|---|
+   | macOS | `./install-macos.sh` | `./uninstall-macos.sh` | `/tmp/quotatv.log` |
+   | Linux | `./install-linux.sh` (systemd user service) | `./uninstall-linux.sh` | `journalctl --user -u quotatv -f` |
+   | Windows | `powershell -ExecutionPolicy Bypass -File install-windows.ps1` (task at logon) | `uninstall-windows.ps1` | `%LOCALAPPDATA%\QuotaTV\quotatv.log` |
+
+   Or run `python3 quotatv_push.py --loop` yourself. On Windows use Python from python.org (the Microsoft Store version may not start from scheduled tasks).
+
+## Details
+
+- **Daily values:** the API only reports the current weekly percentage. The script attributes each increase to the current day (`companion/state/`), so the bars fill up from installation on and only while your computer is running.
+- **Sessions:** only sessions on this computer (terminal and desktop app) – no cloud sessions or other machines.
+- **Lock screen:** if no push arrives for `awaySec` (default 90 s), the computer is considered away.
+- **Rate limits:** if the usage API answers HTTP 429, the script waits as instructed (at least 5 min) and the display keeps the last values.
+- **Display fonts** are ASCII only; umlauts are transliterated (ü → ue).
+- **Token refresh:** if a login has expired, the script refreshes it and writes it back (keychain or credentials file), like Claude Code does.
+
+### Display API
+
+| Method | Path | |
+|---|---|---|
+| `POST` | `/api/usage` | `{"account":"Work","plan":"Team","windows":[{"key":"five_hour","pct":6,"resets":1764091800}],"days":[{"wd":0,"v":3.5}],"sessions":[{"n":"Name","s":"b","t":42}]}` |
+| `GET` | `/` | status as JSON |
+| `GET` | `/api/wallpaper` | lock screen preview for 60 s |
+| `GET` | `/settings` | settings page (basic auth) |
+
+With an API token set, `/api/*` and `/` require the header `X-Token`. Limits: 4 accounts, 3 windows, 7 days, 5 sessions shown. Session status: `b` working, `w` waiting, `i` idle; `wd` is the weekday (0 = Monday).
+
+## Hardware notes (NM-TV-154)
+
+Taken from the original firmware, matching the [NMTech guide](https://www.nmminer.com/2026/03/02/how-to-develop-nm-tv-custom-firmware/):
+
+| | GPIO |
+|---|---|
+| SPI SCLK / MOSI | 14 / 13 |
+| CS / DC / RST | 15 / 2 / – (software reset) |
+| Backlight | 19, **active-low** (PWM) |
+| GPIO21 | LOW, as in the original |
+| Touch | 32, threshold < 90 |
+
+Pitfalls:
+
+- **Use Arduino core 2.0.14** (`espressif32@6.5.0`). With 2.0.17 the panel stayed black with an identical configuration. `test-official/` is a minimal display test.
+- **SPI mode 3** is required.
+- Wi-Fi with several access points: the firmware scans all channels and joins the strongest AP.
+- macOS: launchd agents running their own Python get `No route to host` without the Local Network permission – that's why the script talks to the display through `/usr/bin/curl` there. `.local` names often don't resolve in IoT networks, so use the IP.
+
+## Back to the miner
+
+```bash
+esptool --port /dev/cu.usbserial-XXXX -b 230400 write-flash 0 backup.bin
+```
+
+## License
+
+[MIT](LICENSE). Libraries used (TFT_eSPI, WiFiManager, ArduinoJson, Arduino-ESP32, ESP Web Tools) are under their own licenses.
