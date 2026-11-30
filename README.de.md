@@ -11,6 +11,7 @@
 - **Nutzung:** 5-Stunden- und Wochenlimit mit Reset-Zeit, Verbrauch pro Tag der letzten 7 Tage
 - **Sessions:** laufende Claude-Code-Sessions auf deinem Rechner (arbeitet / wartet / bereit)
 - **Mehrere Accounts** (z. B. Arbeit + Privat), per Tipp umschaltbar
+- **Codex (experimentell):** Limits und Sessions des OpenAI Codex CLI, in Blau – siehe [unten](#codex-experimentell)
 - **Sperrbildschirm:** Ist dein Rechner weg, zeigt das Display eine gedimmte Uhr; entsperren per Tipp-PIN oder automatisch, sobald er wieder da ist
 - **Einstellungsseite** im Browser, Englisch und Deutsch, **Updates übers WLAN**
 
@@ -107,6 +108,22 @@ Braucht Python 3 (keine weiteren Pakete).
    | Windows | `powershell -ExecutionPolicy Bypass -File install-windows.ps1` (Aufgabe bei Anmeldung) | `uninstall-windows.ps1` | `%LOCALAPPDATA%\QuotaTV\quotatv.log` |
 
    Oder selbst `python3 quotatv_push.py --loop` starten. Unter Windows Python von python.org nehmen (die Microsoft-Store-Version startet aus der Aufgabenplanung oft nicht).
+
+## Codex (experimentell)
+
+QuotaTV kann auch die Limits des **OpenAI Codex CLI** (Login mit ChatGPT-Abo) anzeigen – dieselben 5-Stunden- und Wochenfenster wie `/status` in Codex. **Der Autor hat keinen Codex-Account, das ist also nicht mit echten Daten getestet.** Gebaut nach dem Codex-Quellcode und mit Beispieldaten geprüft. Wenn du Codex nutzt: Probier es gern aus und [melde in einem Issue](https://github.com/alpacalabs-de/quota-tv/issues), was du siehst – danke!
+
+Account in `companion/config.json` ergänzen:
+
+```json
+{"name": "Codex", "provider": "codex", "config_dir": "~/.codex"}
+```
+
+- Login: `~/.codex/auth.json` (oder `$CODEX_HOME`). Der Keyring-Modus von Codex (`cli_auth_credentials_store = "keyring"`) wird nicht unterstützt.
+- Nutzung: `GET https://chatgpt.com/backend-api/wham/usage` mit deinem Codex-Login – kein API-Key, keine Kosten. Nicht dokumentiert, wie bei Claude.
+- **Das Skript erneuert deinen Codex-Login nie.** Codex tauscht seine Erneuerungs-Tokens aus; eine Erneuerung von außen könnte dich aus Codex ausloggen. Ist der Token abgelaufen, zeigt das Display das an – einfach einmal `codex` starten.
+- Ohne Netz: Rückfall auf die Limits, die Codex in seine Session-Logs schreibt (`~/.codex/sessions/**/rollout-*.jsonl`).
+- Sessions: Codex legt keine Prozessdateien an; eine Session gilt als laufend, wenn ihr Log in den letzten 10 Minuten geschrieben wurde (arbeitet, wenn in der letzten Minute).
 
 ## Details
 

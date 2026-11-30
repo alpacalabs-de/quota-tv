@@ -20,7 +20,8 @@ inline const char *L(const char *en, const char *de) { return cfg.de() ? de : en
 
 // Colors (RGB565)
 static const uint16_t C_BG = 0x0841;      // near black
-static const uint16_t C_ACCENT = 0xDBAA;  // orange #D97757
+static const uint16_t C_ACCENT = 0xDBAA;  // orange #D97757 (Claude accounts, QuotaTV mark)
+static const uint16_t C_CODEX = 0x6CDF;   // blue #6B9BFF (Codex accounts)
 static const uint16_t C_TEXT = 0xFFFF;
 static const uint16_t C_DIM = 0x8C71;
 static const uint16_t C_TRACK = 0x2945;
@@ -43,7 +44,8 @@ struct Window {
 };
 static const int MAX_WIN = 3;
 struct Account {
-  String name;  // account key sent by the companion
+  String name;      // account key sent by the companion
+  String provider;  // "claude" (default) or "codex" (experimental) – picks the accent color
   String plan;
   String error;
   Window windows[MAX_WIN];
@@ -121,6 +123,8 @@ uint8_t brightIdx = 0;
 uint8_t pctTo255(int pct) { return (uint8_t)constrain(pct * 255 / 100, 3, 255); }
 uint8_t dayLevel() { return pctTo255(cfg.brightDay * BRIGHT_STEPS[brightIdx] / 100); }
 void setBacklight(uint8_t v) { ledcWrite(0, 255 - v); }  // backlight is active-low (original: duty = (1-b)*255)
+
+uint16_t accentOf(const Account &a) { return a.provider == "codex" ? C_CODEX : C_ACCENT; }
 
 // ---------- Formatting ----------
 uint16_t barColor(float pct) {
@@ -227,14 +231,14 @@ void drawHeader() {
   if (accountCount == 0 || pageCount == 0) return;
   const Account &a = accounts[current];
   g.setTextDatum(MR_DATUM);
-  g.setTextColor(C_ACCENT, C_BG);
+  g.setTextColor(accentOf(a), C_BG);
   g.drawString(cfg.displayName(a.name), 234, 16, 4);
   g.setTextColor(C_DIM, C_BG);
   g.drawString(sessionsPage ? String("Sessions") : a.plan, 234, 36, 1);
   if (pageCount > 1) {  // page dots
     int x0 = 120 - (pageCount - 1) * 6;
     for (int i = 0; i < pageCount; i++)
-      g.fillSmoothCircle(x0 + i * 12, 40, 3, i == page ? C_ACCENT : C_TRACK, C_BG);
+      g.fillSmoothCircle(x0 + i * 12, 40, 3, i == page ? accentOf(a) : C_TRACK, C_BG);
   }
 }
 
@@ -262,7 +266,7 @@ void drawWeekChart(const Account &a) {
     bool today = i == a.dayCount - 1;
     int h = (int)roundf(maxH * a.dayPct[i] / mx);
     if (h < 2) g.drawFastHLine(x, base - 1, bw, C_TRACK);  // empty day: just a line
-    else g.fillRect(x, base - h, bw, h, today ? C_ACCENT : C_DIM);
+    else g.fillRect(x, base - h, bw, h, today ? accentOf(a) : C_DIM);
     g.setTextDatum(TC_DATUM);
     g.setTextColor(today ? C_TEXT : C_DIM, C_BG);
     g.drawString(dayLetter(a, i), x + bw / 2, base + 3, 1);
@@ -327,7 +331,7 @@ void drawUsage() {
   endFrame();
 }
 
-uint16_t sessColor(char st) { return st == 'b' ? C_ACCENT : st == 'w' ? C_WARN : C_DIM; }
+uint16_t sessColor(char st, uint16_t accent) { return st == 'b' ? accent : st == 'w' ? C_WARN : C_DIM; }
 
 void drawSessions() {
   beginFrame();
@@ -344,7 +348,7 @@ void drawSessions() {
   char b[24];
   g.setTextDatum(ML_DATUM);
   snprintf(b, sizeof b, "%d %s", a.nBusy, L("working", "arbeitet"));
-  g.setTextColor(C_ACCENT, C_BG);
+  g.setTextColor(accentOf(a), C_BG);
   g.drawString(b, 10, 60, 2);
   snprintf(b, sizeof b, "%d %s", a.nWait, L("waiting", "wartet"));
   g.setTextColor(C_WARN, C_BG);
@@ -364,7 +368,7 @@ void drawSessions() {
   for (int i = 0; i < a.sessCount; i++) {
     const Account::Sess &s = a.sess[i];
     int y = 92 + i * 30;
-    g.fillSmoothCircle(15, y, 5, sessColor(s.st), C_BG);
+    g.fillSmoothCircle(15, y, 5, sessColor(s.st, accentOf(a)), C_BG);
     String n = s.name;  // shorten so it fits next to the age
     while (n.length() > 3 && g.textWidth(n, 2) > 160) n.remove(n.length() - 1);
     if (n != s.name) n += "...";
@@ -491,6 +495,7 @@ void handleUsage() {
     server.send(507, "application/json", "{\"ok\":false,\"error\":\"too many accounts\"}");
     return;
   }
+  if (doc["provider"].is<const char *>()) a->provider = doc["provider"].as<String>();
   a->error = asciiFold(doc["error"] | "");
   int n = 0;
   for (JsonObject o : doc["windows"].as<JsonArray>()) {
@@ -556,6 +561,7 @@ void handleRoot() {
     const Account &a = accounts[i];
     JsonObject o = doc["accounts"].add<JsonObject>();
     o["account"] = a.name;
+    o["provider"] = a.provider.length() ? a.provider : "claude";
     o["plan"] = a.plan;
     o["error"] = a.error;
     o["ageSec"] = a.haveValues ? (long)((millis() - a.lastUpdateMs) / 1000) : -1L;

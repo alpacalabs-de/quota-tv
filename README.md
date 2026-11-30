@@ -9,6 +9,7 @@
 - **Usage:** 5-hour and weekly limit with reset time, usage per day for the last 7 days
 - **Sessions:** running Claude Code sessions on your computer (working / waiting / idle)
 - **Multiple accounts** (e.g. work + private), switch with a tap
+- **Codex (experimental):** OpenAI Codex CLI limits and sessions, shown in blue – see [below](#codex-experimental)
 - **Lock screen:** when your computer is gone, the display shows a dimmed clock; unlock with a tap PIN or automatically as soon as it is back
 - **Settings page** in the browser, English and German, **updates over Wi-Fi**
 
@@ -110,6 +111,22 @@ Needs Python 3 (no extra packages).
 
    Or run `python3 quotatv_push.py --loop` yourself. On Windows use Python from python.org (the Microsoft Store version may not start from scheduled tasks).
 
+## Codex (experimental)
+
+QuotaTV can also show the limits of the **OpenAI Codex CLI** (ChatGPT plan login) – the same 5-hour and weekly windows `/status` shows in Codex. **The author has no Codex account, so this is untested on real data.** It was built from the Codex source code and tested with sample data. If you use Codex, please try it and [open an issue](https://github.com/alpacalabs-de/quota-tv/issues) with what you see – thank you!
+
+Add an account to `companion/config.json`:
+
+```json
+{"name": "Codex", "provider": "codex", "config_dir": "~/.codex"}
+```
+
+- Login: `~/.codex/auth.json` (or `$CODEX_HOME`). The keyring storage mode of Codex (`cli_auth_credentials_store = "keyring"`) is not supported.
+- Usage: `GET https://chatgpt.com/backend-api/wham/usage` with your Codex login – no API key, no cost. Undocumented, like the Claude endpoint.
+- **The script never refreshes your Codex login.** Codex rotates its refresh tokens; a refresh from outside could log you out of Codex. If the token has expired, the display says so – just run `codex` once.
+- Fallback without network: the rate limits Codex writes into its session logs (`~/.codex/sessions/**/rollout-*.jsonl`).
+- Sessions: Codex keeps no process files, so a session counts as running if its log changed in the last 10 minutes (working if within the last minute).
+
 ## Details
 
 - **Daily values:** the API only reports the current weekly percentage. The script attributes each increase to the current day (`companion/state/`), so the bars fill up from installation on and only while your computer is running.
@@ -123,7 +140,7 @@ Needs Python 3 (no extra packages).
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/api/usage` | `{"account":"Work","plan":"Team","windows":[{"key":"five_hour","pct":6,"resets":1764091800}],"days":[{"wd":0,"v":3.5}],"sessions":[{"n":"Name","s":"b","t":42}]}` |
+| `POST` | `/api/usage` | `{"account":"Work","provider":"claude","plan":"Team","windows":[{"key":"five_hour","pct":6,"resets":1764091800}],"days":[{"wd":0,"v":3.5}],"sessions":[{"n":"Name","s":"b","t":42}]}` |
 | `GET` | `/` | status as JSON |
 | `GET` | `/api/wallpaper` | lock screen preview for 60 s |
 | `GET` | `/settings` | settings page (basic auth) |

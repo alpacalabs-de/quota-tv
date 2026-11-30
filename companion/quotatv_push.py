@@ -250,13 +250,10 @@ def state_path(name, ext):
     return os.path.join(STATE_DIR, re.sub(r"[^A-Za-z0-9_-]", "_", name) + ext)
 
 
-def track_days(name, data):
-    """Week overview: the API only reports the current weekly %, so attribute the increase since the
+def track_days(name, pct, resets):
+    """Week overview: the APIs only report the current weekly %, so attribute the increase since the
     last poll to today (state/<name>.json). Returns the last 7 days, today last."""
-    week = data.get("seven_day")
-    if not isinstance(week, dict) or week.get("utilization") is None:
-        return None
-    pct, resets = float(week["utilization"]), week.get("resets_at")
+    pct = float(pct)
     os.makedirs(STATE_DIR, exist_ok=True)
     path = state_path(name, ".json")
     try:
@@ -304,6 +301,24 @@ def usage_due(name):
     with open(path, "w") as f:
         f.write(str(int(time.time())))
     return True
+
+
+class ClaudeProvider:
+    """Claude Code login (macOS keychain or <config_dir>/.credentials.json)."""
+    name = "claude"
+
+    def logged_in(self, acc):
+        return credential_source(acc) is not None
+
+    def usage(self, acc):
+        """-> (plan, windows, (week_pct, week_resets) or None)"""
+        plan, data = fetch_usage(credential_source(acc))
+        week = data.get("seven_day")
+        weekly = (week["utilization"], week.get("resets_at")) if isinstance(week, dict) and week.get("utilization") is not None else None
+        return plan, build_windows(data), weekly
+
+    def sessions(self, acc):
+        return read_sessions(acc["config_dir"]) if acc.get("config_dir") else None
 
 
 # ---------- Sessions ----------
@@ -364,6 +379,180 @@ def read_sessions(config_dir):
     return out[:12]
 
 
+# ---------- Codex (EXPERIMENTAL – untested by the author, reports welcome) ----------
+class CodexProvider:
+    """OpenAI Codex CLI with a ChatGPT login. Same endpoint `/status` uses in Codex:
+    GET https://chatgpt.com/backend-api/wham/usage. Reads $CODEX_HOME/auth.json but NEVER refreshes the
+    token itself: Codex rotates refresh tokens, a refresh from here could log you out of Codex.
+    If the token has expired, just run `codex` once. Falls back to the rate limits Codex writes into
+    its session logs ($CODEX_HOME/sessions/**/rollout-*.jsonl) when the request fails."""
+    name = "codex"
+    USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
+
+    def home(self, acc):
+        return os.path.expanduser(acc.get("config_dir") or os.environ.get("CODEX_HOME") or "~/.codex")
+
+    def auth(self, acc):
+        try:
+            with open(os.path.join(self.home(acc), "auth.json"), encoding="utf-8") as f:
+                a = json.load(f)
+        except (OSError, ValueError):
+            return None
+        tokens = a.get("tokens") or {}
+        return a if tokens.get("access_token") else None
+
+    def logged_in(self, acc):
+        return self.auth(acc) is not None
+
+    @staticmethod
+    def jwt_claims(token):
+        import base64
+        try:
+            part = token.split(".")[1]
+            return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+        except (IndexError, ValueError):
+            return {}
+
+    @staticmethod
+    def window(minutes, pct, resets):
+        """Map a Codex window to the display's keys by its length, not by primary/secondary."""
+        if minutes and abs(minutes - 300) <= 30:
+            key, label = "five_hour", "5 hours"
+        elif minutes and abs(minutes - 10080) <= 720:
+            key, label = "seven_day", "Week"
+        elif not minutes:
+            key, label = "", "Limit"
+        else:
+            key = ""
+            label = f"{round(minutes / 60)}h" if minutes < 2880 else f"{round(minutes / 1440)} days"
+        return {"key": key, "label": label, "pct": round(float(pct), 1), "resets": int(resets or 0)}
+
+    def usage(self, acc):
+        a = self.auth(acc)
+        if a is None:
+            raise MeterError("Not logged in (codex login)")
+        tokens = a["tokens"]
+        claims = self.jwt_claims(tokens.get("id_token", "")).get("https://api.openai.com/auth", {})
+        account_id = tokens.get("account_id") or claims.get("chatgpt_account_id")
+        exp = self.jwt_claims(tokens["access_token"]).get("exp")
+        try:
+            if exp and exp < time.time():
+                raise MeterError("Token expired - run codex once")
+            headers = {"Authorization": f"Bearer {tokens['access_token']}", "Accept": "application/json"}
+            if account_id:
+                headers["ChatGPT-Account-Id"] = account_id
+            try:
+                data = http_json(self.USAGE_URL, headers=headers)
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    raise RateLimited(300)
+                if e.code in (401, 403):
+                    raise MeterError("Token expired - run codex once")
+                raise MeterError(f"Codex usage HTTP {e.code}")
+            return self.parse_usage(data)
+        except (MeterError, urllib.error.URLError) as err:
+            local = self.from_session_logs(acc)  # offline fallback
+            if local:
+                return local
+            raise err if isinstance(err, MeterError) else MeterError(str(err))
+
+    def parse_usage(self, data):
+        now = time.time()
+        rl = data.get("rate_limit") or {}
+        windows = []
+        for w in (rl.get("primary_window"), rl.get("secondary_window")):
+            if isinstance(w, dict) and w.get("used_percent") is not None:
+                resets = w.get("reset_at") or (now + w["reset_after_seconds"] if w.get("reset_after_seconds") is not None else 0)
+                windows.append(self.window((w.get("limit_window_seconds") or 0) / 60, w["used_percent"], resets))
+        plan = "Codex " + str(data.get("plan_type") or "").capitalize()
+        return plan.strip(), windows, self.weekly(windows)
+
+    @staticmethod
+    def weekly(windows):
+        w = next((w for w in windows if w["key"] == "seven_day"), None)
+        return (w["pct"], str(w["resets"])) if w else None
+
+    def rollouts(self, acc, days=2):
+        """Rollout logs of the last few days, newest first (compressed .zst files are skipped)."""
+        base = os.path.join(self.home(acc), "sessions")
+        files = []
+        for i in range(days):
+            d = dt.date.today() - dt.timedelta(days=i)
+            folder = os.path.join(base, f"{d.year:04d}", f"{d.month:02d}", f"{d.day:02d}")
+            if os.path.isdir(folder):
+                files += [os.path.join(folder, f) for f in os.listdir(folder) if f.startswith("rollout-") and f.endswith(".jsonl")]
+        return sorted(files, key=os.path.getmtime, reverse=True)
+
+    @staticmethod
+    def parse_resets(w, now):
+        r = w.get("resets_at")
+        if isinstance(r, (int, float)):
+            return r
+        if isinstance(r, str):
+            try:
+                return to_epoch(r)
+            except ValueError:
+                pass
+        if w.get("resets_in_seconds") is not None:  # Codex 0.41-0.47
+            return now + w["resets_in_seconds"]
+        return 0
+
+    def from_session_logs(self, acc):
+        """Latest rate-limit snapshot from the session logs (all known formats)."""
+        for path in self.rollouts(acc, days=8):
+            snap, plan = None, ""
+            try:
+                with open(path, encoding="utf-8") as f:
+                    for line in f:
+                        if '"rate_limits"' not in line and '"primary_used_percent"' not in line:
+                            continue
+                        try:
+                            ev = json.loads(line)
+                        except ValueError:
+                            continue
+                        p = ev.get("payload") or ev.get("msg") or ev
+                        rl = p.get("rate_limits") if isinstance(p, dict) else None
+                        if isinstance(rl, dict) and rl.get("limit_id") in (None, "codex"):
+                            snap, ts = rl, ev.get("timestamp")
+                            plan = rl.get("plan_type") or plan
+                        elif isinstance(p, dict) and "primary_used_percent" in p:  # Codex <= 0.40
+                            snap, ts = {"primary": {"used_percent": p["primary_used_percent"], "window_minutes": p.get("primary_window_minutes")},
+                                        "secondary": {"used_percent": p.get("secondary_used_percent"), "window_minutes": p.get("secondary_window_minutes")}}, ev.get("timestamp")
+            except OSError:
+                continue
+            if snap:
+                logged = to_epoch(ts) if isinstance(ts, str) else time.time()
+                windows = [self.window(w.get("window_minutes"), w["used_percent"], self.parse_resets(w, logged))
+                           for w in (snap.get("primary"), snap.get("secondary"))
+                           if isinstance(w, dict) and w.get("used_percent") is not None]
+                if windows:
+                    return ("Codex " + str(plan).capitalize()).strip(), windows, self.weekly(windows)
+        return None
+
+    def sessions(self, acc):
+        """Codex writes no pid files: a session counts as running if its log changed in the last 10 min
+        (working if within the last minute)."""
+        out, now = [], time.time()
+        for path in self.rollouts(acc, days=2):
+            age = now - os.path.getmtime(path)
+            if age > 600:
+                break
+            name = "Codex session"
+            try:
+                with open(path, encoding="utf-8") as f:
+                    first = json.loads(f.readline() or "{}")
+                cwd = (first.get("payload") or {}).get("cwd") or ""
+                if cwd:
+                    name = os.path.basename(cwd.rstrip("/\\")) or name
+            except (OSError, ValueError):
+                pass
+            out.append({"n": ascii_text(name)[:40], "s": "b" if age < 60 else "i", "t": int(age)})
+        return out[:12]
+
+
+PROVIDERS = {"claude": ClaudeProvider(), "codex": CodexProvider()}
+
+
 # ---------- Main ----------
 def load_config():
     cfg = {"host": None, "token": "",
@@ -393,6 +582,10 @@ def list_logins():
             except Exception as e:  # noqa: BLE001
                 plan = f"error: {e}"
             print(f"file      {'~/' + d:45}  plan: {plan}   -> \"config_dir\": \"~/{d}\"")
+    codex_auth = os.path.join(os.path.expanduser(os.environ.get("CODEX_HOME") or "~/.codex"), "auth.json")
+    if os.path.exists(codex_auth):
+        found = True
+        print(f"codex     {codex_auth!r:45}  (experimental)  -> \"provider\": \"codex\"")
     if not found:
         print("No Claude Code logins found. Run `claude` and /login first.")
 
@@ -444,22 +637,23 @@ def run_once(args, quiet=False):
     for acc in cfg["accounts"]:
         if known is not None and acc["name"] not in known:
             missing.add(acc["name"])
-        src = credential_source(acc)
-        if src is None:
+        prov = PROVIDERS.get(acc.get("provider", "claude"))
+        if prov is None:
+            print(f"{acc['name']}: unknown provider {acc.get('provider')!r}", file=sys.stderr)
+            continue
+        if not prov.logged_in(acc):
             continue  # this account is not logged in yet -> skip it
-        payload = {"account": acc["name"]}
-        if acc.get("config_dir"):
-            payload["sessions"] = read_sessions(acc["config_dir"])
+        payload = {"account": acc["name"], "provider": prov.name}
+        sessions = prov.sessions(acc)
+        if sessions is not None:
+            payload["sessions"] = sessions
         if args.dry_run or args.force or (acc["name"] in missing and not backing_off(acc["name"])) or usage_due(acc["name"]):
             try:
-                plan, data = fetch_usage(src)
-                payload["plan"] = plan
-                payload["windows"] = build_windows(data)
-                if not args.dry_run:
-                    days = track_days(acc["name"], data)
-                    if days:
-                        payload["days"] = days
-                if not payload["windows"]:
+                plan, windows, weekly = prov.usage(acc)
+                payload["plan"], payload["windows"] = plan, windows
+                if weekly and not args.dry_run:
+                    payload["days"] = track_days(acc["name"], *weekly)
+                if not windows:
                     raise MeterError("Response without limits")
             except RateLimited as e:
                 # keep showing the last values (the display shows their age) instead of an error
@@ -469,7 +663,7 @@ def run_once(args, quiet=False):
                 payload.pop("plan", None)
                 payload.pop("windows", None)
                 print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {acc['name']}: usage API {e}", file=sys.stderr)
-            except (MeterError, urllib.error.URLError, KeyError, ValueError) as e:
+            except (MeterError, urllib.error.URLError, KeyError, ValueError, TypeError) as e:
                 payload.update({"error": str(e)[:40], "windows": []})
 
         if not quiet or args.dry_run:
