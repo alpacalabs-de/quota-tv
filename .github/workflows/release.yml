@@ -50,19 +50,25 @@ jobs:
             0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
             0x10000 $B/firmware.bin
           cp $B/firmware.bin ../dist/quotatv-${{ steps.ver.outputs.version }}-ota.bin
+          cp ../LICENSE ../dist/LICENSE.txt
+          cp ../THIRD_PARTY_LICENSES.md ../dist/
           ls -l ../dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: quotatv-${{ steps.ver.outputs.version }}
-          path: dist/*.bin
+          path: dist/*
 
       - name: Create release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.bin
+          files: dist/*
           generate_release_notes: true
+          body: |
+            Flash `quotatv-${{ steps.ver.outputs.version }}-full.bin` at offset 0 (or use the [web installer](https://alpacalabs-de.github.io/quota-tv/)); `-ota.bin` is for updates over Wi-Fi.
+
+            Free for personal use under the PolyForm Noncommercial License 1.0.0. Commercial use (e.g. selling devices with QuotaTV) needs a license: support@alpacalabs.de. Third-party licenses: see THIRD_PARTY_LICENSES.md.
 
       - name: Prepare web flasher
         if: startsWith(github.ref, 'refs/tags/v')

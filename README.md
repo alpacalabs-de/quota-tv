@@ -10,7 +10,7 @@ Custom firmware for the NMMiner NM-TV-154 (ESP32, 1.54-inch screen, touch key) p
   <a href="https://github.com/alpacalabs-de/quota-tv/releases"><img src="https://img.shields.io/github/v/release/alpacalabs-de/quota-tv" alt="Release"></a>
   <img src="https://img.shields.io/badge/hardware-NM--TV--154%20(ESP32)-D97757" alt="Hardware: NM-TV-154 (ESP32)">
   <img src="https://img.shields.io/badge/companion-macOS%20%7C%20Linux%20%7C%20Windows-41BDF5" alt="Companion: macOS, Linux, Windows">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-orange" alt="License: PolyForm Noncommercial"></a>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@ Custom firmware for the NMMiner NM-TV-154 (ESP32, 1.54-inch screen, touch key) p
 
 <p align="center"><img src="docs/images/hero.png" alt="Usage, sessions and lock screen on the display" width="860"><br><sub>Usage, sessions and the lock screen. Screenshots taken from the device, demo data.</sub></p>
 
-Free and open source (MIT), made by [Alpaca Labs](https://alpacalabs.de).
+Free for personal use, source available, made by [Alpaca Labs](https://alpacalabs.de). Selling it or using it commercially needs a license – see [License](#license).
 
 - **Usage:** 5-hour and weekly limit with reset time, usage per day for the last 7 days
 - **Sessions:** running Claude Code sessions on your computer (working / waiting / idle)
@@ -198,4 +198,8 @@ Bugs and ideas: [open an issue](https://github.com/alpacalabs-de/quota-tv/issues
 
 ## License
 
-[MIT](LICENSE). Libraries used (TFT_eSPI, WiFiManager, ArduinoJson, Arduino-ESP32, ESP Web Tools) are under their own licenses.
+QuotaTV is **free for personal and other noncommercial use** under the [PolyForm Noncommercial License 1.0.0](LICENSE): use it, change it, share it, fork it.
+
+**Commercial use needs a separate license** – for example selling displays with QuotaTV pre-installed or building it into a paid product. Write to **support@alpacalabs.de**, see [COMMERCIAL.md](COMMERCIAL.md).
+
+The firmware contains third-party libraries under their own licenses (MIT, FreeBSD, LGPL-2.1, Apache-2.0): see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md). Version 1.0.0 was briefly published under MIT; from 1.0.1 on, the license above applies.

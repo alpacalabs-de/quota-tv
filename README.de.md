@@ -10,7 +10,7 @@ Eigene Firmware für den NMMiner NM-TV-154 (ESP32, 1,54-Zoll-Display, Touch-Tast
   <a href="https://github.com/alpacalabs-de/quota-tv/releases"><img src="https://img.shields.io/github/v/release/alpacalabs-de/quota-tv" alt="Release"></a>
   <img src="https://img.shields.io/badge/hardware-NM--TV--154%20(ESP32)-D97757" alt="Hardware: NM-TV-154 (ESP32)">
   <img src="https://img.shields.io/badge/companion-macOS%20%7C%20Linux%20%7C%20Windows-41BDF5" alt="Companion: macOS, Linux, Windows">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-orange" alt="Lizenz: PolyForm Noncommercial"></a>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@ Eigene Firmware für den NMMiner NM-TV-154 (ESP32, 1,54-Zoll-Display, Touch-Tast
 
 <p align="center"><img src="docs/images/hero.png" alt="Nutzung, Sessions und Sperrbildschirm auf dem Display" width="860"><br><sub>Nutzung, Sessions und Sperrbildschirm. Screenshots direkt vom Gerät mit Demo-Daten; die Sprache ist in den Einstellungen auf Deutsch umstellbar.</sub></p>
 
-Kostenlos und Open Source (MIT), gemacht von [Alpaca Labs](https://alpacalabs.de).
+Für private Nutzung kostenlos, Quellcode offen, gemacht von [Alpaca Labs](https://alpacalabs.de). Verkaufen oder kommerziell nutzen nur mit Lizenz – siehe [Lizenz](#lizenz).
 
 - **Nutzung:** 5-Stunden- und Wochenlimit mit Reset-Zeit, Verbrauch pro Tag der letzten 7 Tage
 - **Sessions:** laufende Claude-Code-Sessions auf deinem Rechner (arbeitet / wartet / bereit)
@@ -166,4 +166,8 @@ Fehler und Ideen: [Issue anlegen](https://github.com/alpacalabs-de/quota-tv/issu
 
 ## Lizenz
 
-[MIT](LICENSE). Die verwendeten Bibliotheken (TFT_eSPI, WiFiManager, ArduinoJson, Arduino-ESP32, ESP Web Tools) stehen unter ihren eigenen Lizenzen.
+QuotaTV ist **für private und andere nicht-kommerzielle Nutzung kostenlos**, unter der [PolyForm Noncommercial License 1.0.0](LICENSE): nutzen, ändern, weitergeben, forken.
+
+**Kommerzielle Nutzung braucht eine eigene Lizenz** – z. B. Displays mit vorinstalliertem QuotaTV verkaufen oder es in ein bezahltes Produkt einbauen. Anfragen an **support@alpacalabs.de**, siehe [COMMERCIAL.md](COMMERCIAL.md).
+
+Die Firmware enthält Bibliotheken unter ihren eigenen Lizenzen (MIT, FreeBSD, LGPL-2.1, Apache-2.0): siehe [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Beiträge: siehe [CONTRIBUTING.md](CONTRIBUTING.md). Version 1.0.0 war kurz unter MIT veröffentlicht; ab 1.0.1 gilt die Lizenz oben.
