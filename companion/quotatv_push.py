@@ -264,7 +264,16 @@ def track_days(name, pct, resets):
     today = dt.date.today()
     last = st.get("last")
     if last is not None:
-        new_week = st.get("resets") != resets or pct < last
+        # New week only if the reset time really moved (> 6 h) or the weekly value dropped. The API
+        # reports the same reset with jitter in the fractions of a second, so never compare strings.
+        def epoch(v):
+            try:
+                return float(v) if str(v).replace(".", "", 1).isdigit() else to_epoch(str(v))
+            except (TypeError, ValueError):
+                return None
+        old, new = epoch(st.get("resets")), epoch(resets)
+        moved = old is not None and new is not None and abs(new - old) > 6 * 3600
+        new_week = moved or pct < last - 0.5
         delta = pct if new_week else pct - last
         st["days"][today.isoformat()] = round(st["days"].get(today.isoformat(), 0.0) + max(delta, 0.0), 2)
     st["last"], st["resets"] = pct, resets

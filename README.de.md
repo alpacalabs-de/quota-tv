@@ -1,12 +1,27 @@
-# QuotaTV
+<p align="center"><img src="docs/images/icon.png" width="112" alt="QuotaTV"></p>
 
-**Dein Claude-Kontingent auf einem kleinen Desktop-Display** – eigene Firmware für den NMMiner **NM-TV-154** (ESP32, 1,54"-Display mit 240×240, Touch-Taste) plus ein kleines Begleitskript für **macOS, Linux und Windows**.
+<h1 align="center">QuotaTV</h1>
 
-[English](README.md) · [Web-Installer](https://alpacalabs-de.github.io/quota-tv/) · [Releases](https://github.com/alpacalabs-de/quota-tv/releases)
+<p align="center"><b>Dein Claude-Kontingent auf einem kleinen Desktop-Display.</b><br>
+Eigene Firmware für den NMMiner NM-TV-154 (ESP32, 1,54-Zoll-Display, Touch-Taste) plus ein kleines Begleitskript für macOS, Linux und Windows.</p>
 
-![Nutzung, Sessions und Sperrbildschirm auf dem Display](docs/images/hero.png)
+<p align="center">
+  <a href="https://github.com/alpacalabs-de/quota-tv/actions/workflows/release.yml"><img src="https://github.com/alpacalabs-de/quota-tv/actions/workflows/release.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/alpacalabs-de/quota-tv/releases"><img src="https://img.shields.io/github/v/release/alpacalabs-de/quota-tv" alt="Release"></a>
+  <img src="https://img.shields.io/badge/hardware-NM--TV--154%20(ESP32)-D97757" alt="Hardware: NM-TV-154 (ESP32)">
+  <img src="https://img.shields.io/badge/companion-macOS%20%7C%20Linux%20%7C%20Windows-41BDF5" alt="Companion: macOS, Linux, Windows">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
+</p>
 
-<sub>Screenshots direkt vom Gerät mit Demo-Daten; die Sprache ist in den Einstellungen auf Deutsch umstellbar.</sub>
+<p align="center">
+  <a href="https://ko-fi.com/alpacalabs"><img src="docs/images/kofi-button.svg" height="44" alt="Spendier uns einen Kaffee auf Ko-fi"></a>
+</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="https://alpacalabs-de.github.io/quota-tv/">Web-Installer</a> · <a href="https://github.com/alpacalabs-de/quota-tv/releases">Releases</a></p>
+
+<p align="center"><img src="docs/images/hero.png" alt="Nutzung, Sessions und Sperrbildschirm auf dem Display" width="860"><br><sub>Nutzung, Sessions und Sperrbildschirm. Screenshots direkt vom Gerät mit Demo-Daten; die Sprache ist in den Einstellungen auf Deutsch umstellbar.</sub></p>
+
+Kostenlos und Open Source (MIT), gemacht von [Alpaca Labs](https://alpacalabs.de).
 
 - **Nutzung:** 5-Stunden- und Wochenlimit mit Reset-Zeit, Verbrauch pro Tag der letzten 7 Tage
 - **Sessions:** laufende Claude-Code-Sessions auf deinem Rechner (arbeitet / wartet / bereit)
@@ -111,6 +126,8 @@ Braucht Python 3 (keine weiteren Pakete).
 
 ## Codex (experimentell)
 
+<p align="center"><img src="docs/images/providers.png" alt="Ein Claude-Account in Orange neben einem Codex-Account in Blau" width="860"><br><sub>Claude-Account (orange) und Codex-Account (blau). Demo-Daten.</sub></p>
+
 QuotaTV kann auch die Limits des **OpenAI Codex CLI** (Login mit ChatGPT-Abo) anzeigen – dieselben 5-Stunden- und Wochenfenster wie `/status` in Codex. **Der Autor hat keinen Codex-Account, das ist also nicht mit echten Daten getestet.** Gebaut nach dem Codex-Quellcode und mit Beispieldaten geprüft. Wenn du Codex nutzt: Probier es gern aus und [melde in einem Issue](https://github.com/alpacalabs-de/quota-tv/issues), was du siehst – danke!
 
 Account in `companion/config.json` ergänzen:
@@ -141,6 +158,11 @@ Die Display-API und Hardware-Notizen stehen in der [englischen README](README.md
 ```bash
 esptool --port /dev/cu.usbserial-XXXX -b 230400 write-flash 0 backup.bin
 ```
+
+## Unterstützen
+
+QuotaTV ist kostenlos. Wenn es dir nützt, kannst du uns [auf Ko-fi einen Kaffee spendieren](https://ko-fi.com/alpacalabs) – danke!
+Fehler und Ideen: [Issue anlegen](https://github.com/alpacalabs-de/quota-tv/issues).
 
 ## Lizenz
 
